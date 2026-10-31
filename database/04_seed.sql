@@ -96,7 +96,9 @@ INSERT INTO Booking (bookingID, studentID, tutorID, subjectID, sessionDate, star
   (25, 19, 4, 3, DATE_ADD(CURDATE(), INTERVAL 6 DAY), '14:00:00', '16:00:00', NULL),
   (26, 20, 8, 9, DATE_ADD(CURDATE(), INTERVAL 7 DAY), '19:00:00', '21:00:00', 'https://meet.google.com/tm-1026'),
   (27, 4, 2, 2, DATE_ADD(CURDATE(), INTERVAL 9 DAY), '13:00:00', '14:00:00', NULL),
-  (28, 1, 1, 9, DATE_ADD(CURDATE(), INTERVAL 10 DAY), '15:00:00', '16:00:00', 'https://meet.google.com/tm-1028');
+  (28, 1, 1, 9, DATE_ADD(CURDATE(), INTERVAL 10 DAY), '15:00:00', '16:00:00', 'https://meet.google.com/tm-1028'),
+  (29, 3, 8, 8, DATE_ADD(CURDATE(), INTERVAL 0 DAY), '19:00:00', '20:00:00', 'https://meet.google.com/tm-1029'),
+  (30, 6, 8, 7, DATE_ADD(CURDATE(), INTERVAL 0 DAY), '20:30:00', '22:00:00', NULL);
 
 -- ---------- payments (through the PayBooking procedure) ----------
 SELECT totalPrice INTO @p FROM Booking WHERE bookingID = 1; CALL PayBooking(1, @p, 'QR');
@@ -122,6 +124,7 @@ SELECT totalPrice INTO @p FROM Booking WHERE bookingID = 23; CALL PayBooking(23,
 SELECT totalPrice INTO @p FROM Booking WHERE bookingID = 24; CALL PayBooking(24, @p, 'Cash');
 SELECT totalPrice INTO @p FROM Booking WHERE bookingID = 26; CALL PayBooking(26, @p, 'Transfer');
 SELECT totalPrice INTO @p FROM Booking WHERE bookingID = 28; CALL PayBooking(28, @p, 'Cash');
+SELECT totalPrice INTO @p FROM Booking WHERE bookingID = 29; CALL PayBooking(29, @p, 'QR');
 
 -- backdate payments of past sessions to the day before the session
 UPDATE Payment p JOIN Booking b ON b.bookingID = p.bookingID
