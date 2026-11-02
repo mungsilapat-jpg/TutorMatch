@@ -121,3 +121,5 @@ Password for all: `Test@1234`
 | Frontend gets a CORS error | the server already allows all origins — make sure the server is running on port 3000 |
 | `Session must be in the future` for a date that is in the future | MySQL uses its own clock/timezone; check `SELECT NOW();` |
 Mung test test
+
+Mung test test2
