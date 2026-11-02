@@ -120,3 +120,4 @@ Password for all: `Test@1234`
 | Error creating triggers: *you do not have the SUPER privilege and binary logging is enabled* | run the SQL as root, or run `SET GLOBAL log_bin_trust_function_creators = 1;` first |
 | Frontend gets a CORS error | the server already allows all origins — make sure the server is running on port 3000 |
 | `Session must be in the future` for a date that is in the future | MySQL uses its own clock/timezone; check `SELECT NOW();` |
+hi i
