@@ -350,6 +350,30 @@
   </div>
 </template>
 
+<!-- ===================== student-profile ===================== -->
+<template id="tpl-student-profile">
+  <nav class="nav" data-nav="profile"></nav>
+  <div class="container" style="max-width:760px">
+    <h1>My profile</h1>
+    <div class="card pad mt-24" style="display:flex;gap:20px;align-items:center">
+      <span class="avatar lg" id="pAvatar"></span>
+      <div><h2 id="pName">Loading…</h2><p class="small muted" id="pEmail"></p></div>
+    </div>
+    <form class="card pad mt-16" id="profileForm" novalidate>
+      <h3>Personal details</h3>
+      <label>Full name</label><input class="input" id="fullName" maxlength="70">
+      <label>Email</label><input class="input" id="email" disabled style="background:var(--bg);color:var(--muted)">
+      <div class="hint">Your email is used to log in and can't be changed.</div>
+      <label>Phone (optional)</label><input class="input" id="phone" maxlength="15" placeholder="0812345678">
+      <div class="note danger mt-16 hidden" id="profileError"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end" class="mt-24">
+        <a class="btn" href="#my-bookings">My bookings</a>
+        <button class="btn primary" type="submit" id="saveProfile">Save changes</button>
+      </div>
+    </form>
+  </div>
+</template>
+
 <!-- ===================== tutor-pending ===================== -->
 <template id="tpl-tutor-pending">
   <aside class="sidebar" data-role="tutor" data-active="dashboard" data-disabled="dashboard,bookings,reviews"></aside>
