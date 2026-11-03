@@ -4,7 +4,12 @@ const jwt = require('jsonwebtoken');
 const pool = require('../db');
 const { HttpError, asyncHandler } = require('../utils/http');
 
-const SECRET = () => process.env.JWT_SECRET || 'dev-only-secret-change-me';
+// The signing secret comes only from .env — no fallback value is written in the code.
+// server.js refuses to start if it is missing.
+const SECRET = () => {
+  if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is not set');
+  return process.env.JWT_SECRET;
+};
 
 function signToken(user) {
   return jwt.sign({ id: user.id, role: user.role }, SECRET(), { expiresIn: process.env.JWT_EXPIRES_IN || '8h' });

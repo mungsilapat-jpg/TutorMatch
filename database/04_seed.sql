@@ -2,14 +2,18 @@
 -- 04_seed.sql : demo data (dates are relative to the day you run it)
 -- Every demo account uses the password:  Test@1234
 --   admin@tutormatch.com | student1..20@tutormatch.com | tutor1..15@tutormatch.com
+-- Each account has its own bcrypt hash (own salt), so equal passwords show different hashes.
 -- Bookings are inserted directly so the triggers fill in status/totalPrice,
 -- then paid with PayBooking and moved to Completed/Cancelled so every trigger runs.
 -- =============================================================
 USE tutormatch;
+-- MySQL Workbench has "Safe Updates" on by default, which blocks the UPDATE ... JOIN
+-- statements below (they backdate payments/reviews). Turn it off for this script only.
+SET SQL_SAFE_UPDATES = 0;
 
 INSERT INTO Admin (fullName, email, password) VALUES
-  ('Platform Admin', 'admin@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq'),
-  ('Support Admin',  'admin2@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq');
+  ('Platform Admin', 'admin@tutormatch.com', '$2b$10$cBw1LcSTzD8W1nPUuua7g.Fu7oMwlJqzftl4Hn8QLrTIWcv9HCzgu'),
+  ('Support Admin',  'admin2@tutormatch.com', '$2b$10$b0IzFf9zfrsO8E4rl67Muu6B3A8HlwGwMK7XXxyvrCyMeMAb3GslK');
 
 INSERT INTO Subject (subjectName) VALUES
   ('Mathematics'),
@@ -26,43 +30,43 @@ INSERT INTO Subject (subjectName) VALUES
   ('TOEIC Preparation');
 
 INSERT INTO Student (fullName, email, password, phone) VALUES
-  ('Natthapong Srisuk', 'student1@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345601'),
-  ('Pimchanok Wongsa', 'student2@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345602'),
-  ('Kittipat Chaiyaporn', 'student3@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345603'),
-  ('Siriporn Thongdee', 'student4@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345604'),
-  ('Thanakorn Boonmee', 'student5@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345605'),
-  ('Chutima Kaewkla', 'student6@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345606'),
-  ('Warut Phongphan', 'student7@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345607'),
-  ('Nicha Saelim', 'student8@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345608'),
-  ('Pakorn Rattanakul', 'student9@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345609'),
-  ('Arisa Jantarat', 'student10@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345610'),
-  ('Teerapat Somboon', 'student11@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345611'),
-  ('Kanokwan Meesuk', 'student12@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345612'),
-  ('Phuwadol Inthasorn', 'student13@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345613'),
-  ('Supitcha Nakprasert', 'student14@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345614'),
-  ('Jirayu Thammasak', 'student15@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345615'),
-  ('Ploypailin Rungrot', 'student16@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', NULL),
-  ('Chanon Kitisak', 'student17@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345617'),
-  ('Wanida Sukjai', 'student18@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345618'),
-  ('Sorawit Panyadee', 'student19@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', '0812345619'),
-  ('Benjamas Srithong', 'student20@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', NULL);
+  ('Natthapong Srisuk', 'student1@tutormatch.com', '$2b$10$Sk1avQrxy3IZwBSpv8phSuq0O45ySGO6tr/bJZf8.W1GcauGT611C', '0812345601'),
+  ('Pimchanok Wongsa', 'student2@tutormatch.com', '$2b$10$Hhl83gQoLjjdommxRDKrHeSBVg0VW2GayPml0GLUTO1at9z2j6wUS', '0812345602'),
+  ('Kittipat Chaiyaporn', 'student3@tutormatch.com', '$2b$10$5H7xqPJMtZ9aFpkiB/JXD.yo2bri6QUMNQ1RrnKcb3XX4eqkfvVxa', '0812345603'),
+  ('Siriporn Thongdee', 'student4@tutormatch.com', '$2b$10$/tpO4vb74k/F1vhkbqnv0uz3Euc1SZTWmBrgJVxubFeNR90fgOe4e', '0812345604'),
+  ('Thanakorn Boonmee', 'student5@tutormatch.com', '$2b$10$s3ZdouO70kbb4mio5lIYZOV0QZpaOOjCeG9wMbYehOxbQWUAf.Xx.', '0812345605'),
+  ('Chutima Kaewkla', 'student6@tutormatch.com', '$2b$10$aPHwNGnjWyKSwPlHGhbssOUog/gV7n2zbWNV5aUMd71v0.9ayIogu', '0812345606'),
+  ('Warut Phongphan', 'student7@tutormatch.com', '$2b$10$z/WwqpOIHeCbRND8SyCTKOYlt/3b7wuhX7qNcFuulmrN6gP1bQcVu', '0812345607'),
+  ('Nicha Saelim', 'student8@tutormatch.com', '$2b$10$NtWzgNBLr8bove5u3OjfWep/jSgnju6.5QvAoM4JOrdx/uHkyPdhe', '0812345608'),
+  ('Pakorn Rattanakul', 'student9@tutormatch.com', '$2b$10$YPFCAQtAoXdYd69FZjfeWe62SJNP3fl3pZVL.kaBz/4kDGMqIjFkC', '0812345609'),
+  ('Arisa Jantarat', 'student10@tutormatch.com', '$2b$10$mR1xqd1VcWKYmLjvkv7AVuLGhxToUfjdY4ELYEAmAk6UCTI5zJSqa', '0812345610'),
+  ('Teerapat Somboon', 'student11@tutormatch.com', '$2b$10$hUbyFeGHEsAqFtYW/wnAvur/dw2oxvFSvOBrMpyR.Z18h2Ds5KPCK', '0812345611'),
+  ('Kanokwan Meesuk', 'student12@tutormatch.com', '$2b$10$2pX9I7eKuDsZv4z4sW4oOOVWBaZOleHoDc5JZffRCqPXEARlzARla', '0812345612'),
+  ('Phuwadol Inthasorn', 'student13@tutormatch.com', '$2b$10$GN2qybM92D9kycXxKbuW9.86g0/GUthGloUKikXBLMGIM1WIezuK2', '0812345613'),
+  ('Supitcha Nakprasert', 'student14@tutormatch.com', '$2b$10$jDIVDJ/iDFsFsml9AwLF7OdMWrlNyyJTG2w9BIyMxfr3vJlSADomK', '0812345614'),
+  ('Jirayu Thammasak', 'student15@tutormatch.com', '$2b$10$bUnbTre57nw7ZDINyaFbj.DPLVGKRdnXAfUc2O0S8sfUUcRhAwP06', '0812345615'),
+  ('Ploypailin Rungrot', 'student16@tutormatch.com', '$2b$10$G4wIXIJ3bPucCgVqFjQcOOwkGyPzPaQNGhlzqEM232ty7ktDx0Q0m', NULL),
+  ('Chanon Kitisak', 'student17@tutormatch.com', '$2b$10$f.Y4UzhTtimQPz8/XmgIruAl.fpmc6DBLaeXZ3QhhysZEFVW8gwxu', '0812345617'),
+  ('Wanida Sukjai', 'student18@tutormatch.com', '$2b$10$/gmCAwCA6iI4.BzzIPrHZOoXIPAsLxqatXtbI5Kmlte3KeqqHV7..', '0812345618'),
+  ('Sorawit Panyadee', 'student19@tutormatch.com', '$2b$10$RYyMFRNYDGEwYp626a7zC.dn73.6Fc13ugWvqcIRNWMPlSyJ5p2zS', '0812345619'),
+  ('Benjamas Srithong', 'student20@tutormatch.com', '$2b$10$XWXToGySb8Dl9OL1ZutdqulnQyKzKHpC6Q98tAw7XEek/tmQt/MYm', NULL);
 
 INSERT INTO Tutor (fullName, email, password, bio, hourlyRate, status) VALUES
-  ('Dr. Anan Prasertsuk', 'tutor1@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'PhD in Mathematics, 8 years teaching calculus and linear algebra.', 600.00, 'Approved'),
-  ('Kanya Rojanawong', 'tutor2@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'Physics graduate from Chulalongkorn. Patient with beginners.', 450.00, 'Approved'),
-  ('Somchai Limthong', 'tutor3@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'Chemistry teacher, specialises in organic chemistry for entrance exams.', 500.00, 'Approved'),
-  ('Mali Chotiwan', 'tutor4@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'Biology tutor and medical student. Makes hard topics simple.', 400.00, 'Approved'),
-  ('James Carter', 'tutor5@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'Native English speaker, CELTA certified, 5 years in Bangkok.', 700.00, 'Approved'),
-  ('Orathai Siriwat', 'tutor6@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'Thai language and literature, prepares students for A-Level Thai.', 350.00, 'Approved'),
-  ('Pongsakorn Dee', 'tutor7@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'Software engineer teaching Python, Java and problem solving.', 650.00, 'Approved'),
-  ('Ratchanee Mongkol', 'tutor8@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'Database and SQL tutor, works as a data engineer.', 550.00, 'Approved'),
-  ('Wichai Thanasarn', 'tutor9@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'Statistics lecturer. Data analysis, probability and R.', 500.00, 'Approved'),
-  ('Nattaya Suwan', 'tutor10@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'Economics graduate, micro and macro for university students.', 450.00, 'Approved'),
-  ('Emily Brooks', 'tutor11@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'IELTS 8.5 holder, focused on writing and speaking scores.', 750.00, 'Approved'),
-  ('Tanawat Khemkaew', 'tutor12@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'TOEIC 990, business English and listening practice.', 400.00, 'Approved'),
-  ('Preecha Navarat', 'tutor13@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'New tutor waiting for approval: Mathematics and Physics.', 380.00, 'Pending'),
-  ('Sasithorn Ploy', 'tutor14@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'New tutor waiting for approval: Chemistry.', 420.00, 'Pending'),
-  ('Fake Account', 'tutor15@tutormatch.com', '$2b$10$dS5L6e5qSi7EaDDRhybQresI.rDnDo8lqJn/s6obWMsGXUHciLSEq', 'Incomplete profile.', 100.00, 'Rejected');
+  ('Dr. Anan Prasertsuk', 'tutor1@tutormatch.com', '$2b$10$WWg0fvdJ2aita/gR6ZxQmuuv6ZcyF2p0.5AFEv5vOjHXuWVJHK7bi', 'PhD in Mathematics, 8 years teaching calculus and linear algebra.', 600.00, 'Approved'),
+  ('Kanya Rojanawong', 'tutor2@tutormatch.com', '$2b$10$JEWIpIUp0eKEZ7jCqAMSiuh6pS7/qrUFBv.sf70/26oef9xaSF27K', 'Physics graduate from Chulalongkorn. Patient with beginners.', 450.00, 'Approved'),
+  ('Somchai Limthong', 'tutor3@tutormatch.com', '$2b$10$To2IMCOxeCYOYASCG2T26O0KW8.AOrfmGvWFD7QR/GvZmh1ZllVem', 'Chemistry teacher, specialises in organic chemistry for entrance exams.', 500.00, 'Approved'),
+  ('Mali Chotiwan', 'tutor4@tutormatch.com', '$2b$10$.JeDKagZUVPLBY13fYHj/Og/fAxwy.kUKcudsH6roEpT3Y.kbhkKy', 'Biology tutor and medical student. Makes hard topics simple.', 400.00, 'Approved'),
+  ('James Carter', 'tutor5@tutormatch.com', '$2b$10$GDhxFpPRuLemdAuIrZcHYuDheh.viutm4tamnsDT0iZt3Fh9eSHSm', 'Native English speaker, CELTA certified, 5 years in Bangkok.', 700.00, 'Approved'),
+  ('Orathai Siriwat', 'tutor6@tutormatch.com', '$2b$10$M8LJVq.LmtKM9ubHfD5zmO9qc0.PBW6hKv.fEgkwM1gbxpE0Hikru', 'Thai language and literature, prepares students for A-Level Thai.', 350.00, 'Approved'),
+  ('Pongsakorn Dee', 'tutor7@tutormatch.com', '$2b$10$WtOiILztcSvKLzcT253CkuhM/uykwZYRB7oHr/YO7hLltcb.4cVea', 'Software engineer teaching Python, Java and problem solving.', 650.00, 'Approved'),
+  ('Ratchanee Mongkol', 'tutor8@tutormatch.com', '$2b$10$laWjyuF4bvpZEsb5aZGpAeJ/qXgRfVEWkJrXdwEG/qJt0Fe5x.LSi', 'Database and SQL tutor, works as a data engineer.', 550.00, 'Approved'),
+  ('Wichai Thanasarn', 'tutor9@tutormatch.com', '$2b$10$jbWZ3WCKGpiuZbcwySFIb.7AheqhYa6bQLaMsjjtcUqsL3CBhK/h2', 'Statistics lecturer. Data analysis, probability and R.', 500.00, 'Approved'),
+  ('Nattaya Suwan', 'tutor10@tutormatch.com', '$2b$10$/fsT1DEqt4YXq9UjG36Wa.Hvs8HytEdGtOJC9htIi8EWQZzL/C17a', 'Economics graduate, micro and macro for university students.', 450.00, 'Approved'),
+  ('Emily Brooks', 'tutor11@tutormatch.com', '$2b$10$ufq7vU3LeSwZ3RT7CpNLteXsFFQQ4Gw7J.c92li2N8GnPFkAflLAC', 'IELTS 8.5 holder, focused on writing and speaking scores.', 750.00, 'Approved'),
+  ('Tanawat Khemkaew', 'tutor12@tutormatch.com', '$2b$10$9D7NQJOOQU.jhusbabEHSuwFLoqjTREcbKqtkRdRn2UO4Fub8Ri8O', 'TOEIC 990, business English and listening practice.', 400.00, 'Approved'),
+  ('Preecha Navarat', 'tutor13@tutormatch.com', '$2b$10$AUVK20kmMUHvp3LRa1Iz3OWOmBDijZHiOwK.RwoKAYexoTRzJaVMG', 'New tutor waiting for approval: Mathematics and Physics.', 380.00, 'Pending'),
+  ('Sasithorn Ploy', 'tutor14@tutormatch.com', '$2b$10$m3ObLJs1JSaCOvruXAl9ZO6X4D3KYin2Gxg6NIPEKlEgoVHBacg12', 'New tutor waiting for approval: Chemistry.', 420.00, 'Pending'),
+  ('Fake Account', 'tutor15@tutormatch.com', '$2b$10$WxG9xaoMHd12kRpNbnPNtepUdRHQXluLMnPUDZHi5qHflBWW9GkmS', 'Incomplete profile.', 100.00, 'Rejected');
 
 INSERT INTO Tutor_Subject (tutorID, subjectID) VALUES
   (1, 1), (1, 9), (2, 2), (2, 1), (3, 3), (3, 4), (4, 4), (4, 3), (5, 5), (5, 11), (5, 12), (6, 6), (7, 7), (7, 8), (8, 8), (8, 7), (8, 9), (9, 9), (9, 1), (9, 10), (10, 10), (10, 9), (11, 11), (11, 5), (12, 12), (12, 5), (13, 1), (13, 2), (14, 3), (15, 5);
@@ -154,3 +158,4 @@ INSERT INTO Review (studentID, bookingID, rating, comment) VALUES
 UPDATE Review r JOIN Booking b ON b.bookingID = r.bookingID
 SET r.dateCreated = TIMESTAMP(b.sessionDate, b.endTime) + INTERVAL 2 HOUR;
 
+SET SQL_SAFE_UPDATES = 1;   -- back to the Workbench default
