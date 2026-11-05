@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TutorMatch</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!--
+  TutorMatch frontend (CSS326 Sec 7 Group 12)
+  - Every page is a <template id="tpl-PAGE">. main.js shows one page at a time from the URL hash,
+    e.g. http://localhost:3000/#find-tutors   or   #tutor-profile?id=3
+  - All data comes from the backend API (/api/...). See API.md.
+  - Start the backend (npm run dev) and open http://localhost:3000
+-->
+<div id="app"></div>
+
+<!-- =====================================================================
+     Shared payment modal (used by Tutor page, Student home and My bookings)
+     Steps: 2 Summary (confirm -> CreateBooking) · 3 Payment (PayBooking) · 4 Done
+     ===================================================================== -->
+<div class="overlay hidden" id="payModal">
+  <div class="modal" style="width:520px">
+    <button class="close" data-close>×</button>
+    <h2>Payment</h2>
+    <div class="progress" id="payProgress">
+      <div class="done">1. Time</div><div data-s="2">2. Summary</div><div data-s="3">3. Payment</div><div data-s="4">4. Done</div>
+    </div>
+
+    <!-- step 2: summary before the booking is created -->
+    <div data-step="2">
+      <div class="note mt-16" style="display:flex;gap:12px;align-items:center">
+        <span class="avatar" id="sumAvatar"></span>
+        <div style="flex:1"><b id="sumTitle"></b><div class="small" id="sumWhen"></div></div>
+        <div style="text-align:right"><span class="small">Total</span><br><b style="font-size:18px" id="sumTotal"></b></div>
+      </div>
+      <div class="note mt-8">
+        <div class="kv"><span>Hourly rate</span><b id="sumRate"></b></div>
+        <div class="kv"><span>Duration</span><b id="sumHours"></b></div>
+        <div class="kv"><span>Status after booking</span><span class="pill yellow">Pending</span></div>
+      </div>
+      <div class="note danger mt-8 hidden" id="sumError"></div>
+      <p class="hint">Your booking is held as <b>Pending</b> until payment is recorded.</p>
+      <div class="actions"><button class="btn" data-close>Back</button><button class="btn primary" id="sumConfirm">Confirm booking</button></div>
+    </div>
+
+    <!-- step 3: choose method and pay -->
+    <div data-step="3" class="hidden">
+      <div class="note mt-16" style="display:flex;justify-content:space-between;align-items:center">
+        <div><b id="payTitle"></b><div class="small" id="payWhen"></div></div><b style="font-size:18px" id="payTotal"></b>
+      </div>
+      <label>Payment method</label>
+      <div class="methods" id="payMethods">
+        <button class="active" data-m="QR">QR PromptPay</button><button data-m="Transfer">Bank transfer</button><button data-m="Card">Card</button><button data-m="Cash">Cash</button>
+      </div>
+      <div class="card mt-16" style="padding:16px;min-height:142px" id="payMethodBody"></div>
+      <div class="note danger mt-8 hidden" id="payError"></div>
+      <div class="actions"><button class="btn" data-close>Pay later</button><button class="btn primary" id="payBtn"></button></div>
+    </div>
+
+    <!-- step 4: done -->
+    <div data-step="4" class="hidden" style="text-align:center">
+      <div class="success-icon mt-24">✓</div>
+      <h2 class="mt-16">Booking confirmed!</h2>
+      <p class="small muted mt-8">We've recorded your payment. Your tutor will add the meeting link before the session.</p>
+      <div class="note mt-16" style="text-align:left">
+        <div class="kv"><span>Booking</span><b><span id="doneId"></span> &nbsp;<span class="pill blue">Confirmed</span></b></div>
+        <div class="kv"><span>Session</span><b id="doneWhen"></b></div>
+        <div class="kv"><span>Paid</span><b><span id="donePaid"></span> &nbsp;<span class="pill green">Paid</span></b></div>
+        <div class="kv"><span>Payment date</span><b id="doneDate"></b></div>
+      </div>
+      <div class="actions"><button class="btn" data-close>Close</button><a class="btn primary" href="#my-bookings">Go to My bookings</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== login ===================== -->
+<template id="tpl-login">
+  <div class="auth-split">
+    <section class="auth-hero">
+      <div class="logo">Tutor<span>Match</span></div>
+      <h1>Find the tutor who<br>fits your week.</h1>
+      <p>Book one-on-one online sessions with approved tutors in math, science, languages and more.</p>
+      <div class="week">
+        <div class="h"></div><div class="h">Mon</div><div class="h">Tue</div><div class="h">Wed</div><div class="h">Thu</div><div class="h">Fri</div>
+        <div class="t">16:00</div><div></div><div></div><div class="a">Physics</div><div></div><div></div>
+        <div class="t">17:00</div><div class="o">Math</div><div></div><div></div><div></div><div class="o">Chem</div>
+        <div class="t">18:00</div><div></div><div></div><div></div><div class="a">Python</div><div></div>
+        <div class="t">19:00</div><div></div><div class="o">IELTS</div><div class="o">Thai</div><div></div><div></div>
+        <div class="t">20:00</div><div class="a">English</div><div></div><div></div><div></div><div></div>
+      </div>
+    </section>
+
+    <section class="auth-form">
+      <form class="box" id="loginForm" novalidate>
+        <h1 style="font-size:26px">Welcome back</h1>
+        <p class="muted small mt-8">Log in to manage your sessions.</p>
+
+        <label for="email">Email</label>
+        <input class="input" id="email" type="email" autocomplete="username" placeholder="you@example.com">
+        <label for="password">Password</label>
+        <input class="input" id="password" type="password" autocomplete="current-password" placeholder="Your password">
+        <div class="field-error hidden" id="loginError"></div>
+
+        <button class="btn primary block mt-24" type="submit" id="loginBtn">Log in</button>
+        <p class="small muted mt-16" style="text-align:center">New to TutorMatch? <a href="#signup" style="color:var(--primary);font-weight:500">Create an account</a></p>
+
+        <div class="note mt-24">
+          <b>Demo accounts</b> (password <b>Test@1234</b>) · click to fill
+          <table class="demo-accounts" id="demoAccounts">
+            <tr data-email="student1@tutormatch.com"><td>Student</td><td>student1@tutormatch.com</td></tr>
+            <tr data-email="tutor8@tutormatch.com"><td>Tutor</td><td>tutor8@tutormatch.com</td></tr>
+            <tr data-email="tutor13@tutormatch.com"><td>Tutor (pending)</td><td>tutor13@tutormatch.com</td></tr>
+            <tr data-email="admin@tutormatch.com"><td>Admin</td><td>admin@tutormatch.com</td></tr>
+          </table>
+        </div>
+        <p class="small muted mt-16" style="text-align:center"><a href="#find-tutors">Browse tutors without logging in →</a></p>
+      </form>
+    </section>
+  </div>
+</template>
+
+<!-- ===================== signup ===================== -->
+<template id="tpl-signup">
+  <div class="signup-page">
+    <a href="#login" class="logo">Tutor<span>Match</span></a>
+    <div class="signup-card">
+      <aside class="signup-side student" id="side">
+        <div id="sideStudent">
+          <div class="title">Learn on your own schedule.</div>
+          <p>Book one-on-one online sessions with approved tutors in math, science, languages and exam prep.</p>
+          <div class="steps">
+            <div class="step current">✓&nbsp; Search tutors by subject, rate and rating</div>
+            <div class="step current">✓&nbsp; See the total price before you book</div>
+            <div class="step current">✓&nbsp; Rate your tutor after each session</div>
+          </div>
+        </div>
+        <div id="sideTutor" class="hidden">
+          <div class="title">Teach what you know.</div>
+          <p>Tutor accounts are reviewed by our team before your profile appears in search. This usually takes 1–2 days.</p>
+          <div class="steps">
+            <div class="step current" id="st1">① &nbsp;Create your account</div>
+            <div class="step" id="st2">② &nbsp;Choose the subjects you teach</div>
+            <div class="step">③ &nbsp;Get approved and start teaching</div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="signup-main">
+        <form id="step1" novalidate>
+          <h2 style="font-size:24px">Create your account</h2>
+          <div class="segmented">
+            <button type="button" class="active" data-role="Student">Student</button>
+            <button type="button" data-role="Tutor">Tutor</button>
+          </div>
+          <div class="grid-2">
+            <div><label>Full name</label><input class="input" id="fullName" maxlength="70" placeholder="Your full name"></div>
+            <div><label>Email</label><input class="input" id="email" type="email" maxlength="100" placeholder="you@example.com"></div>
+          </div>
+          <div class="field-error hidden" id="emailError"></div>
+
+          <div class="student-only">
+            <label>Phone (optional)</label><input class="input" id="phone" maxlength="15" placeholder="0812345678">
+          </div>
+          <div class="tutor-only hidden">
+            <label>Short bio</label>
+            <textarea class="input" id="bio" maxlength="255" placeholder="Tell students what you teach and how"></textarea>
+            <div class="hint" style="text-align:right"><span id="bioCount">0</span>/255</div>
+            <label>Hourly rate (฿)</label>
+            <input class="input" id="rate" type="number" min="1" step="1" placeholder="450">
+          </div>
+
+          <label>Password</label>
+          <input class="input" id="password" type="password" autocomplete="new-password" placeholder="Create a password">
+          <div class="note pw-rules" id="rules">
+            <span data-rule="upper">Uppercase letter</span><span data-rule="lower">Lowercase letter</span><span data-rule="digit">Number</span>
+            <span data-rule="length">At least 8 characters</span><span data-rule="special">Special character</span>
+          </div>
+          <div class="field-error hidden" id="formError"></div>
+
+          <button class="btn primary block mt-24" type="submit" id="step1Btn">Create account</button>
+          <p class="small muted mt-16" style="text-align:center">Already have an account? <a href="#login" style="color:var(--primary);font-weight:500">Log in</a></p>
+        </form>
+
+        <form id="step2" class="hidden">
+          <h2 style="font-size:24px">Which subjects do you teach?</h2>
+          <p class="muted small mt-8">Pick at least one. Students find you by these subjects. You can change them later.</p>
+          <input class="input mt-16" id="subjectSearch" placeholder="Search subjects">
+          <div class="mt-16" id="subjectChips"><div class="loading">Loading subjects…</div></div>
+          <div class="note mt-8">Selected: <b id="selected">none</b> · Don't see your subject? Contact the admin to add it.</div>
+          <div class="field-error hidden" id="step2Error"></div>
+          <div style="display:flex;gap:10px;margin-top:40px">
+            <button class="btn" type="button" id="back" style="width:120px">Back</button>
+            <button class="btn primary" type="submit" id="submitApproval" style="flex:1" disabled>Submit for approval</button>
+          </div>
+        </form>
+      </main>
+    </div>
+  </div>
+</template>
+
+<!-- ===================== student-home ===================== -->
+<template id="tpl-student-home">
+  <nav class="nav" data-nav="home"></nav>
+  <div class="container">
+    <div class="home-grid">
+      <section>
+        <p class="muted small" id="greeting"></p>
+        <h1 style="font-size:38px;line-height:1.2;margin-top:6px">What do you want to learn<br>this week?</h1>
+        <form class="search-row" id="homeSearch">
+          <input class="input" name="q" placeholder="Search a subject or tutor name">
+          <button class="btn primary" style="height:42px;width:100px">Search</button>
+        </form>
+        <div class="mt-16" id="subjectChips"></div>
+      </section>
+      <aside class="card pad" id="nextSession"><div class="loading">Loading…</div></aside>
+    </div>
+
+    <div class="page-head" style="margin-top:44px;margin-bottom:16px">
+      <h2>Top rated tutors</h2><a href="#find-tutors" class="small" style="color:var(--primary)">See all tutors</a>
+    </div>
+    <div class="tutor-grid" id="topTutors"><div class="loading">Loading…</div></div>
+  </div>
+</template>
+
+<!-- ===================== find-tutors ===================== -->
+<template id="tpl-find-tutors">
+  <nav class="nav" data-nav="find"></nav>
+  <div class="container find-grid">
+    <aside class="card pad">
+      <div class="page-head"><h3>Filters</h3><button class="small" id="clear" style="background:none;border:none;color:var(--primary);cursor:pointer">Clear all</button></div>
+      <label style="margin-top:18px">Search</label>
+      <input class="input" id="q" placeholder="Tutor or subject">
+      <label style="margin-top:18px">Subject</label>
+      <div id="subjectFilters"><div class="loading">Loading…</div></div>
+      <label style="margin-top:18px">Hourly rate (฿)</label>
+      <div class="grid-2" style="gap:8px">
+        <input class="input" id="minRate" type="number" min="0" step="50" placeholder="Min">
+        <input class="input" id="maxRate" type="number" min="0" step="50" placeholder="Max">
+      </div>
+      <label style="margin-top:18px">Minimum rating</label>
+      <div class="filters" id="ratingFilter">
+        <button data-v="" class="active">Any</button><button data-v="4.5">4.5+</button><button data-v="4.8">4.8+</button>
+      </div>
+    </aside>
+
+    <section>
+      <div class="page-head">
+        <div><h1 style="font-size:26px" id="title">All tutors</h1><p class="small muted" id="count"></p></div>
+        <select class="input" id="sort" style="width:210px;height:38px">
+          <option value="rating">Sort: Highest rating</option>
+          <option value="priceAsc">Sort: Lowest price</option>
+          <option value="priceDesc">Sort: Highest price</option>
+          <option value="hours">Sort: Most hours taught</option>
+        </select>
+      </div>
+      <div class="tutor-grid three mt-16" id="results"></div>
+      <div class="pager" id="pager"></div>
+    </section>
+  </div>
+</template>
+
+<!-- ===================== tutor-profile ===================== -->
+<template id="tpl-tutor-profile">
+  <nav class="nav" data-nav="find"></nav>
+  <div class="container">
+    <p class="small muted" style="margin-bottom:16px"><a href="#find-tutors">Find tutors</a> / <b style="color:var(--ink);font-weight:500" id="crumbName"></b></p>
+    <div id="profileError" class="note danger hidden"></div>
+    <div class="profile-grid" id="profileGrid">
+      <section>
+        <div class="card pad" style="display:flex;gap:22px;align-items:center">
+          <span class="avatar lg" id="avatar"></span>
+          <div>
+            <div style="display:flex;gap:10px;align-items:center"><h1 style="font-size:28px" id="name">Loading…</h1><span class="pill green">Approved tutor</span></div>
+            <div class="mt-8" id="subjectPills"></div>
+            <p class="small muted mt-8"><span class="stars">★</span> <b style="color:var(--ink)" id="rating"></b> (<span id="reviewCount"></span> reviews) &nbsp;&nbsp;
+              <b style="color:var(--ink)" id="hours"></b> hours taught &nbsp;&nbsp; <b style="color:var(--ink)" id="activeStudents"></b> active students</p>
+          </div>
+        </div>
+        <div class="card pad mt-16">
+          <h3 class="serif" style="font-size:16px">About</h3>
+          <p class="muted mt-8" style="font-size:13px;line-height:1.65" id="bio"></p>
+        </div>
+        <div class="card pad mt-16">
+          <div class="page-head"><h3 class="serif" style="font-size:16px">Reviews</h3><span class="small muted">Most recent</span></div>
+          <div class="mt-8" id="reviews"></div>
+        </div>
+      </section>
+
+      <aside class="card pad book-panel">
+        <div class="page-head" style="align-items:center"><h2>Book a session</h2><span class="price" id="rate"></span></div>
+        <label>Subject</label>
+        <div id="bookSubjects"></div>
+        <label>Date</label>
+        <div class="dates" id="dates" style="grid-template-columns:repeat(7,1fr)"></div>
+        <label>Time</label>
+        <div class="slots" id="slots"></div>
+        <div class="legend"><span><span style="color:var(--primary)">■</span> Selected</span><span><s>Already booked</s></span></div>
+        <p class="hint">Click a start time, then the next hours to make the session longer.</p>
+        <div class="note danger mt-16 hidden" id="bookError"></div>
+        <div class="note mt-16">
+          <div class="kv"><span id="calc">Pick a time</span><b id="subtotal">฿0</b></div>
+          <div class="kv" style="border-top:1px solid var(--line)"><b>Total</b><b id="total">฿0</b></div>
+        </div>
+        <button class="btn primary block mt-16" id="continue">Continue to payment</button>
+      </aside>
+    </div>
+  </div>
+</template>
+
+<!-- ===================== my-bookings ===================== -->
+<template id="tpl-my-bookings">
+  <nav class="nav" data-nav="bookings"></nav>
+  <div class="container">
+    <h1>My bookings</h1>
+    <div class="tabs" id="tabs">
+      <button data-t="upcoming" class="active">Upcoming</button>
+      <button data-t="completed">Completed</button>
+      <button data-t="cancelled">Cancelled</button>
+    </div>
+    <div id="list"><div class="loading">Loading bookings…</div></div>
+    <div class="note" id="tabNote"></div>
+  </div>
+
+  <div class="overlay hidden" id="cancelModal">
+    <div class="modal">
+      <button class="close" data-close>×</button>
+      <h2>Cancel this booking?</h2>
+      <p class="small muted mt-8" id="cancelWhat"></p>
+      <div class="note danger mt-16" id="refundNote"></div>
+      <div class="note mt-8">This can't be undone. The time slot becomes available to other students again.</div>
+      <div class="actions"><button class="btn" data-close>Keep booking</button><button class="btn danger" id="confirmCancel" style="flex:1.4">Yes, cancel booking</button></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="reviewModal">
+    <div class="modal" style="width:460px">
+      <button class="close" data-close>×</button>
+      <h2>Rate your session</h2>
+      <p class="small muted mt-8" id="reviewWhat"></p>
+      <div class="star-input" id="starInput"></div>
+      <p class="small" style="text-align:center;margin-top:6px" id="starLabel">Tap a star to rate</p>
+      <label>Comment (optional)</label>
+      <textarea class="input" id="comment" maxlength="255" placeholder="What went well? What could be better?"></textarea>
+      <div class="hint" style="display:flex;justify-content:space-between"><span>You can review each completed booking once.</span><span><span id="cCount">0</span>/255</span></div>
+      <div class="field-error hidden" id="reviewError"></div>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="postReview" style="flex:1.4" disabled>Post review</button></div>
+    </div>
+  </div>
+</template>
+
+<!-- ===================== student-profile ===================== -->
+<template id="tpl-student-profile">
+  <nav class="nav" data-nav="profile"></nav>
+  <div class="container" style="max-width:760px">
+    <h1>My profile</h1>
+    <div class="card pad mt-24" style="display:flex;gap:20px;align-items:center">
+      <span class="avatar lg" id="pAvatar"></span>
+      <div><h2 id="pName">Loading…</h2><p class="small muted" id="pEmail"></p></div>
+    </div>
+    <form class="card pad mt-16" id="profileForm" novalidate>
+      <h3>Personal details</h3>
+      <label>Full name</label><input class="input" id="fullName" maxlength="70">
+      <label>Email</label><input class="input" id="email" disabled style="background:var(--bg);color:var(--muted)">
+      <div class="hint">Your email is used to log in and can't be changed.</div>
+      <label>Phone (optional)</label><input class="input" id="phone" maxlength="15" placeholder="0812345678">
+      <div class="note danger mt-16 hidden" id="profileError"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end" class="mt-24">
+        <a class="btn" href="#my-bookings">My bookings</a>
+        <button class="btn primary" type="submit" id="saveProfile">Save changes</button>
+      </div>
+    </form>
+  </div>
+</template>
+
+<!-- ===================== tutor-pending ===================== -->
+<template id="tpl-tutor-pending">
+  <aside class="sidebar" data-role="tutor" data-active="dashboard" data-disabled="dashboard,bookings,reviews"></aside>
+  <main class="main" style="display:flex;align-items:center;justify-content:center;min-height:100vh">
+    <div class="card" style="width:560px;padding:44px;text-align:center">
+      <div id="pendingIcon" style="width:72px;height:72px;border-radius:50%;background:#fef3c7;margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:30px">⏳</div>
+      <span class="pill yellow mt-16" id="statusPill">Pending approval</span>
+      <h1 style="font-size:26px;margin-top:12px" id="heading">Your profile is under review</h1>
+      <p class="muted mt-8" style="font-size:13px;line-height:1.7" id="message"></p>
+      <div class="note mt-24" style="text-align:left">
+        <div class="kv"><span>Name</span><b id="pName"></b></div>
+        <div class="kv"><span>Subjects</span><b id="pSubjects"></b></div>
+        <div class="kv"><span>Hourly rate</span><b id="pRate"></b></div>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:center" class="mt-24">
+        <a class="btn" href="#tutor-subjects">Edit my profile</a>
+        <button class="btn" id="refresh">Check again</button>
+      </div>
+    </div>
+  </main>
+</template>
+
+<!-- ===================== tutor-dashboard ===================== -->
+<template id="tpl-tutor-dashboard">
+  <aside class="sidebar" data-role="tutor" data-active="dashboard"></aside>
+  <main class="main">
+    <div class="page-head">
+      <div><h1 id="hi">Hi</h1><p class="small muted" id="todayCount"></p></div>
+      <a class="btn" href="#tutor-subjects">Edit profile</a>
+    </div>
+    <div class="stats mt-24" style="grid-template-columns:repeat(4,1fr)" id="stats"><div class="loading">Loading…</div></div>
+    <div class="dash-grid">
+      <div class="card pad">
+        <div class="page-head"><h3>Sessions per week</h3><span class="small muted">Last 8 weeks</span></div>
+        <div class="bars" id="bars"></div>
+        <div class="bar-labels" id="barLabels"></div>
+      </div>
+      <div class="card pad">
+        <h3>Today</h3>
+        <div id="today"></div>
+        <p class="small muted mt-16">Add a meeting link before the session so your student can join.</p>
+      </div>
+    </div>
+    <div class="card mt-16">
+      <div class="page-head" style="padding:16px 16px 0;align-items:center"><h3>Pending &amp; upcoming bookings</h3><a class="small" style="color:var(--primary)" href="#tutor-bookings">Manage all bookings →</a></div>
+      <table class="mt-8">
+        <thead><tr><th>Student</th><th>Subject</th><th>Date</th><th>Time</th><th>Total</th><th>Status</th><th>Payment</th></tr></thead>
+        <tbody id="recent"></tbody>
+      </table>
+    </div>
+  </main>
+</template>
+
+<!-- ===================== tutor-bookings ===================== -->
+<template id="tpl-tutor-bookings">
+  <aside class="sidebar" data-role="tutor" data-active="bookings"></aside>
+  <main class="main">
+    <h1>Bookings</h1>
+    <div class="filters mt-16" id="filter">
+      <button class="active" data-v="All">All</button><button data-v="Pending">Pending</button><button data-v="Confirmed">Confirmed</button>
+      <button data-v="Completed">Completed</button><button data-v="Cancelled">Cancelled</button>
+    </div>
+    <div class="card mt-16">
+      <table>
+        <thead><tr><th>#</th><th>Student</th><th>Subject</th><th>Date</th><th>Time</th><th>Total</th><th>Status</th><th>Payment</th><th class="right">Actions</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="9"><div class="loading">Loading…</div></td></tr></tbody>
+      </table>
+    </div>
+    <p class="small muted mt-16">“Mark completed” appears after a paid session has ended. You can cancel a booking that hasn't started yet.</p>
+  </main>
+
+  <div class="overlay hidden" id="linkModal">
+    <div class="modal">
+      <button class="close" data-close>×</button>
+      <h2 id="linkTitle">Add meeting link</h2>
+      <p class="small muted mt-8" id="linkWhat"></p>
+      <label>Meeting link</label>
+      <input class="input" id="linkInput" maxlength="255" placeholder="https://meet.google.com/abc-defg-hij">
+      <div class="hint" id="linkHint">Zoom, Google Meet or Microsoft Teams link. Must start with https://</div>
+      <div class="note mt-16">Your student will see a <b>Join meeting</b> button on their booking as soon as you save.</div>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="saveLink" style="flex:1.4">Save link</button></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="cancelModal">
+    <div class="modal">
+      <button class="close" data-close>×</button>
+      <h2>Cancel this booking?</h2>
+      <p class="small muted mt-8" id="cancelWhat"></p>
+      <div class="note danger mt-16" id="cancelNote"></div>
+      <div class="actions"><button class="btn" data-close>Keep booking</button><button class="btn danger" id="confirmCancel" style="flex:1.4">Yes, cancel</button></div>
+    </div>
+  </div>
+</template>
+
+<!-- ===================== tutor-subjects ===================== -->
+<template id="tpl-tutor-subjects">
+  <aside class="sidebar" data-role="tutor" data-active="subjects"></aside>
+  <main class="main">
+    <div class="page-head">
+      <div><h1>My subjects &amp; rate</h1><p class="small muted">Changes show on your public profile right away.</p></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:20px;align-items:start" class="mt-24">
+      <section class="card pad">
+        <h3>Subjects you teach</h3>
+        <p class="small muted">Students can only book you for these subjects.</p>
+        <div class="mt-16" id="mySubjects"><div class="loading">Loading…</div></div>
+        <label>Add a subject</label>
+        <div style="display:flex;gap:10px">
+          <select class="input" id="addSelect"></select>
+          <button class="btn primary" id="addBtn" style="height:42px">+ Add</button>
+        </div>
+        <div class="note mt-16">You can't remove a subject that still has Pending or Confirmed bookings.</div>
+      </section>
+
+      <form class="card pad" id="profileForm" novalidate>
+        <h3>Profile, rate &amp; bio</h3>
+        <label>Full name</label><input class="input" id="fullName" maxlength="70">
+        <label>Hourly rate (฿)</label><input class="input" id="rate" type="number" min="1" step="1">
+        <div class="hint" id="rateHint">New rate applies to new bookings only.</div>
+        <label>Short bio</label>
+        <textarea class="input" id="bio" maxlength="255"></textarea>
+        <div class="hint" style="text-align:right"><span id="bioCount">0</span>/255</div>
+        <label>Account status</label><span class="pill" id="statusPill"></span>
+        <button class="btn primary block mt-24" type="submit" id="saveProfile">Save changes</button>
+      </form>
+    </div>
+  </main>
+</template>
+
+<!-- ===================== tutor-reviews ===================== -->
+<template id="tpl-tutor-reviews">
+  <aside class="sidebar" data-role="tutor" data-active="reviews"></aside>
+  <main class="main">
+    <h1>Reviews</h1>
+    <p class="small muted">What your students say about you</p>
+    <div style="display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start" class="mt-24">
+      <section class="card pad">
+        <div class="serif" style="font-size:46px;font-weight:700;color:var(--navy)" id="avg">–</div>
+        <div class="stars" style="font-size:20px" id="avgStars"></div>
+        <p class="small muted" id="total"></p>
+        <div class="rating-bars mt-16" id="dist"></div>
+      </section>
+      <section>
+        <div class="page-head" style="align-items:center;margin-bottom:12px">
+          <div class="filters" id="filter"></div>
+          <select class="input" id="sort" style="width:170px;height:36px"><option value="recent">Most recent</option><option value="high">Highest rating</option><option value="low">Lowest rating</option></select>
+        </div>
+        <div id="list"><div class="loading">Loading…</div></div>
+      </section>
+    </div>
+  </main>
+</template>
+
+<!-- ===================== admin-overview ===================== -->
+<template id="tpl-admin-overview">
+  <aside class="sidebar" data-role="admin" data-active="overview"></aside>
+  <main class="main">
+    <h1>Platform overview</h1>
+    <p class="small muted" id="today"></p>
+    <div class="stats mt-24" style="grid-template-columns:repeat(5,1fr)" id="stats"><div class="loading">Loading…</div></div>
+    <div class="dash-grid" style="grid-template-columns:1fr 340px">
+      <section>
+        <div class="page-head" style="align-items:center;margin-bottom:12px"><h2>Tutors waiting for approval</h2><a class="small" style="color:var(--primary)" href="#admin-approvals">View all</a></div>
+        <div id="pending"><div class="loading">Loading…</div></div>
+      </section>
+      <aside>
+        <div class="card pad"><h3>Bookings by status</h3><div id="byStatus"></div></div>
+        <div class="card pad mt-16"><h3>Most booked subjects</h3><table class="mt-8"><tbody id="topSubjects"></tbody></table></div>
+      </aside>
+    </div>
+  </main>
+</template>
+
+<!-- ===================== admin-approvals ===================== -->
+<template id="tpl-admin-approvals">
+  <aside class="sidebar" data-role="admin" data-active="approvals"></aside>
+  <main class="main">
+    <h1>Tutor approvals</h1>
+    <p class="small muted">Only approved tutors appear in search and can be booked.</p>
+    <div class="tabs" id="tabs">
+      <button class="active" data-s="Pending">Pending</button><button data-s="Approved">Approved</button><button data-s="Rejected">Rejected</button>
+    </div>
+    <div id="list" style="max-width:860px"><div class="loading">Loading…</div></div>
+  </main>
+</template>
+
+<!-- ===================== admin-subjects ===================== -->
+<template id="tpl-admin-subjects">
+  <aside class="sidebar" data-role="admin" data-active="subjects"></aside>
+  <main class="main">
+    <h1>Subjects</h1>
+    <p class="small muted" id="count"></p>
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:20px;align-items:start" class="mt-24">
+      <section class="card">
+        <div style="padding:14px 16px;border-bottom:1px solid var(--line)"><input class="input" id="search" style="width:280px;height:36px" placeholder="Search subjects"></div>
+        <table>
+          <thead><tr><th>ID</th><th>Subject</th><th>Tutors</th><th class="right">Actions</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="4"><div class="loading">Loading…</div></td></tr></tbody>
+        </table>
+      </section>
+      <aside>
+        <form class="card pad" id="subjectForm" novalidate>
+          <h3 id="formTitle">Add a new subject</h3>
+          <label>Subject name</label>
+          <input class="input" id="name" maxlength="50" placeholder="e.g. Art">
+          <div class="hint" id="nameHint">Must be unique. Max 50 characters.</div>
+          <div style="display:flex;gap:8px" class="mt-16">
+            <button class="btn hidden" type="button" id="cancelEdit">Cancel</button>
+            <button class="btn primary" type="submit" id="saveBtn" style="flex:1">+ Add subject</button>
+          </div>
+        </form>
+        <div class="note mt-16">A subject that is used by any booking can't be deleted (foreign key in Booking).</div>
+      </aside>
+    </div>
+  </main>
+</template>
+
+<!-- ===================== admin-bookings ===================== -->
+<template id="tpl-admin-bookings">
+  <aside class="sidebar" data-role="admin" data-active="bookings"></aside>
+  <main class="main">
+    <h1>Bookings &amp; payments</h1>
+    <p class="small muted">All bookings with their payment</p>
+    <div class="stats mt-24" style="grid-template-columns:repeat(4,1fr)" id="stats"><div class="loading">Loading…</div></div>
+    <div class="card mt-16">
+      <div class="page-head" style="align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)">
+        <div class="filters" id="filter">
+          <button class="active" data-v="all">All</button><button data-v="Pending">Pending</button><button data-v="Confirmed">Confirmed</button>
+          <button data-v="Completed">Completed</button><button data-v="Cancelled">Cancelled</button><button data-v="Refunded">Refunded</button>
+        </div>
+        <input class="input" id="search" style="width:260px;height:34px" placeholder="Booking ID, student or tutor">
+      </div>
+      <table>
+        <thead><tr><th>Booking</th><th>Student</th><th>Tutor</th><th>Subject</th><th>Session</th><th>Amount</th><th>Method</th><th>Booking</th><th>Payment</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="9"><div class="loading">Loading…</div></td></tr></tbody>
+      </table>
+      <div class="page-head small muted" style="padding:12px 16px;border-top:1px solid var(--line);align-items:center">
+        <span id="showing"></span><div class="pager" id="pager" style="margin:0"></div>
+      </div>
+    </div>
+  </main>
+</template>
+
+<script src="main.js"></script>
+</body>
+</html>
