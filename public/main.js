@@ -170,8 +170,8 @@ function renderNav() {
   const user = api.user();
   const a = (key, href, label) => `<a href="${href}" class="${nav.dataset.nav === key ? 'active' : ''}">${label}</a>`;
   const right = user
-    ? `<a href="#${homeFor(user)}" class="user" title="${esc(user.email)}">${avatar(user.fullName)}${esc(firstName(user.fullName))}</a>
-       <a href="#" class="small muted" data-logout>Log out</a>`
+    ? `<a href="#${profileFor(user)}" class="user ${nav.dataset.nav === 'profile' ? 'active' : ''}" title="My profile">${avatar(user.fullName)}${esc(firstName(user.fullName))}</a>
+       <button type="button" class="btn sm nav-logout" data-logout title="Log out">${LOGOUT_ICON} Log out</button>`
     : `<a class="btn sm primary login-link" href="#login">Log in</a>`;
   nav.innerHTML = `<a href="#${user ? homeFor(user) : 'find-tutors'}" class="logo">Tutor<span>Match</span></a>
     ${user?.role === 'Student' ? a('home', '#student-home', 'Home') : ''}
@@ -182,6 +182,21 @@ function renderNav() {
   $('#navSearch').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') go('find-tutors?q=' + encodeURIComponent(e.target.value.trim()));
   });
+}
+
+// Log-out icon (door with arrow)
+const LOGOUT_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+
+// Profile page of each role (Admin has none, so its name is shown without a link)
+function profileFor(user) {
+  return user?.role === 'Tutor' ? 'tutor-subjects' : user?.role === 'Student' ? 'student-profile' : null;
+}
+function meBlock(user, activeItem) {
+  const inner = `${avatar(user.fullName)}<div class="who">${esc(user.fullName)}<small>${esc(user.email)}</small></div>`;
+  const page = profileFor(user);
+  return page
+    ? `<a class="me-profile ${activeItem === 'subjects' ? 'active' : ''}" href="#${page}" title="My profile">${inner}</a>`
+    : `<div class="me-profile static">${inner}</div>`;
 }
 
 const MENUS = {
@@ -207,7 +222,8 @@ function renderSidebar() {
   side.innerHTML = `<a class="logo" href="#${homeFor(user)}">Tutor<span>Match</span></a><div class="tag">${m.tag}</div>` +
     m.items.map(([k, icon, label, href]) =>
       `<a class="item ${k === side.dataset.active ? 'active' : ''} ${disabled.includes(k) ? 'disabled' : ''}" href="${href}">${icon}&nbsp; ${label}</a>`).join('') +
-    `<a class="me" href="#" data-logout title="Log out">${avatar(user.fullName)}<div>${esc(user.fullName)}<small>${esc(user.email)} · Log out</small></div></a>`;
+    `<div class="me">${meBlock(user, side.dataset.active)}
+       <button type="button" class="logout-btn" data-logout title="Log out">${LOGOUT_ICON} Log out</button></div>`;
 }
 
 function tutorCard(t) {
@@ -750,6 +766,33 @@ PAGES['my-bookings'] = async function () {
   load();
 };
 
+// ===== student-profile =====
+PAGES['student-profile'] = async function () {
+  try {
+    const me = await api.get('/auth/me');
+    $('#pAvatar').outerHTML = avatar(me.fullName, 'lg');
+    $('#pName').textContent = me.fullName;
+    $('#pEmail').textContent = me.email;
+    $('#fullName').value = me.fullName;
+    $('#email').value = me.email;
+    $('#phone').value = me.phone || '';
+  } catch (err) { return showError($('#profileError'), err.message); }
+
+  $('#profileForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fullName = $('#fullName').value.trim(), phone = $('#phone').value.trim();
+    if (!fullName) return showError($('#profileError'), 'Full name is required.');
+    if (phone && !/^[0-9+\-\s]{6,15}$/.test(phone)) return showError($('#profileError'), 'Phone can only contain numbers, +, - and spaces.');
+    showError($('#profileError'), '');
+    try {
+      const s = await busy($('#saveProfile'), () => api.patch('/students/me', { fullName, phone }));   // UPDATE Student
+      api.saveSession({ token: api.token(), user: { ...api.user(), fullName: s.fullName } });
+      $('#pName').textContent = s.fullName;
+      renderNav(); toast('Profile saved');
+    } catch (err) { showError($('#profileError'), err.message); }
+  });
+};
+
 // ===== tutor-pending =====
 PAGES['tutor-pending'] = async function () {
   async function load() {
@@ -1171,6 +1214,7 @@ const ROUTES = {
   'tutor-profile': { title: 'Tutor profile' },             // public (booking needs a student login)
   'student-home': { title: 'Home', role: 'Student' },
   'my-bookings': { title: 'My bookings', role: 'Student' },
+  'student-profile': { title: 'My profile', role: 'Student' },
   'tutor-pending': { title: 'Waiting for approval', role: 'Tutor' },
   'tutor-dashboard': { title: 'Dashboard', role: 'Tutor' },
   'tutor-bookings': { title: 'Bookings', role: 'Tutor' },
