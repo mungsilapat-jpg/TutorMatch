@@ -18,9 +18,3 @@ GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON tutormatch.* TO 'tutormatch_app
 GRANT ALL PRIVILEGES ON tutormatch.* TO 'tutormatch_dev'@'localhost';
 
 FLUSH PRIVILEGES;
-
-SELECT b.bookingID, b.status, p.paymentID, p.amount, p.method, p.status AS paymentStatus
-FROM tutormatch.Booking b
-LEFT JOIN tutormatch.Payment p ON p.bookingID = b.bookingID
-WHERE b.bookingID = 29;
-
